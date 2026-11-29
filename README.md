@@ -102,7 +102,7 @@ Then run `/agents-md` in any repo. The skill reads your code intelligently and w
 <!-- agents-md:end id=commands -->
 ```
 
-The `sha=` value is a fingerprint of what agents-md wrote. On a re-run, a section that still matches it is refreshed. A section you edited (a stub filled in, a line added or removed) is kept as you left it, and the run lists it. To regenerate an edited section, empty it and keep its markers. Everything outside the markers is yours and is preserved forever. Put durable custom notes in `## Notes`.
+The `sha=` value is a fingerprint of what agents-md wrote. On a re-run, a section that still matches it is refreshed. A section you edited (a stub filled in, a line added or removed) is kept as you left it, and the run lists it. A section that already has content is also kept when this run would replace it with nothing. To regenerate an edited section, empty it and keep its markers. Everything outside the markers is yours and is preserved forever. Put durable custom notes in `## Notes`.
 
 ## FAQ
 
