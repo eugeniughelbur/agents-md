@@ -83,14 +83,16 @@ Use the template in `templates/AGENTS.template.md`. Rules for the content:
   everything outside the markers (that is the human-owned zone, including the `## Notes` section).
   **Never replace a block a human edited.** If a stub was filled in, a line was added, or a line
   was removed, keep that block exactly as it is and list it in the report. A block emptied on
-  purpose (markers kept, no content) may be regenerated. The CLI writes a `sha=` fingerprint in
+  purpose (markers kept, no content) may be regenerated. If the new text is empty, or only a
+  `_TBD:` stub, and the block already has real content, keep the block as it is. The CLI writes a `sha=` fingerprint in
   the begin marker to tell these apart; when you rewrite a block yourself, write its begin marker
   without `sha=` (the CLI then judges by content).
 - **AGENTS.md without our markers** (handwritten) → DO NOT touch it. Write
   `AGENTS.generated.md` beside it and tell the user to merge or adopt. Never clobber.
 
-When updating, if a previously-detected fact is now missing, keep the prior generated value
-but flag it (`_TBD: was '<old>', not detected this run — verify_`) rather than deleting silently.
+When the new text for a section is empty or only `_TBD:` stubs, and that section already has
+real content, keep the section exactly as it is. Do not insert a flag into it. A later run
+that detects real content again refreshes it.
 
 ### 5. Wire the other tools to AGENTS.md (compatibility)
 - `CLAUDE.md`: if absent, create a symlink `CLAUDE.md -> AGENTS.md`. Claude Code would read
@@ -109,7 +111,8 @@ but flag it (`_TBD: was '<old>', not detected this run — verify_`) rather than
 ### 6. Check and report
 Run `node <skill folder>/bin/agents-md.js --check` and include its result. Then list: file
 created/updated and in which mode; which sections were filled vs left as stubs (so the user
-knows what to fill in); symlinks/imports created; whether Claude Code reads the file; and a
+knows what to fill in); which filled sections were kept because this run detected nothing
+for them; symlinks/imports created; whether Claude Code reads the file; and a
 reminder to keep the Boundaries section current after any incident.
 
 ---
@@ -128,5 +131,5 @@ reminder to keep the Boundaries section current after any incident.
 ...generated content...
 <!-- agents-md:end id=commands -->
 ```
-An edited block is kept as the human left it. Anything outside these markers is yours and is never modified. Put durable custom notes in the
+An edited block is kept as the human left it. A block that already has real content is also kept when the new text is empty or only a `_TBD:` stub. Anything outside these markers is yours and is never modified. Put durable custom notes in the
 `## Notes` section (no markers) so they survive every re-run.

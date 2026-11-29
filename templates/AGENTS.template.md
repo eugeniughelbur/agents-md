@@ -82,4 +82,5 @@ The most important section. Keep it current.
 <!-- Generated and maintained by agents-md (https://github.com/eugeniughelbur/agents-md).
      Content INSIDE `agents-md:begin/end` markers is refreshed on re-run, unless you edited it:
      an edited section is kept as you left it. Empty a section (keep its markers) to regenerate it.
+     A section that already has content is also kept when this run would replace it with nothing.
      Everything OUTSIDE the markers (including ## Notes) is yours and is preserved. -->

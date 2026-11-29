@@ -124,6 +124,39 @@ test('a re-run keeps a region where the human deleted a stub line', () => {
   assert.doesNotMatch(region(agents(dir), 'commands'), /Lint:/);
 });
 
+test('a re-run keeps a filled section when the new value is empty', () => {
+  const dir = fixture({
+    'Cargo.toml': '[package]\nname = "clitool"\ndescription = "A small CLI"\n',
+  });
+  run(dir);
+  fs.unlinkSync(path.join(dir, 'Cargo.toml'));
+  const second = run(dir);
+  const text = agents(dir);
+  assert.match(region(text, 'overview'), /A small CLI/);
+  assert.match(region(text, 'commands'), /cargo test/);
+  assert.doesNotMatch(region(text, 'overview'), /_TBD:/);
+  assert.doesNotMatch(region(text, 'commands'), /_TBD:/);
+  assert.match(second, /already had content/);
+  assert.doesNotMatch(second, /you edited/);
+});
+
+test('guard: a kept section refreshes once detection has something again', () => {
+  const dir = fixture({
+    'Cargo.toml': '[package]\nname = "clitool"\ndescription = "A small CLI"\n',
+  });
+  run(dir);
+  fs.unlinkSync(path.join(dir, 'Cargo.toml'));
+  run(dir);
+  assert.match(region(agents(dir), 'overview'), /A small CLI/);
+  assert.match(region(agents(dir), 'commands'), /cargo test/);
+  fs.writeFileSync(path.join(dir, 'Cargo.toml'), '[package]\nname = "clitool"\ndescription = "A bigger CLI"\n');
+  run(dir);
+  const overview = region(agents(dir), 'overview');
+  assert.match(overview, /A bigger CLI/);
+  assert.doesNotMatch(overview, /A small CLI/);
+  assert.match(region(agents(dir), 'commands'), /cargo test/);
+});
+
 test('guard: a re-run still refreshes a region nobody edited', () => {
   const dir = fixture({ 'package.json': JSON.stringify({ name: 'web', description: 'Old text' }) });
   run(dir);

@@ -4,7 +4,8 @@
 /**
  * agents-md — generate and safely maintain an AGENTS.md for the current repo.
  * Zero dependencies. Never fabricates (unknowns become stubs). Re-runs only touch
- * the regions it generated (HTML-comment markers) and never clobber human edits.
+ * the regions it generated (HTML-comment markers) and never clobber human edits
+ * or replace a filled section with an empty one.
  */
 
 const fs = require('fs');
@@ -406,6 +407,7 @@ function render(s) {
 <!-- Generated and maintained by agents-md (https://github.com/eugeniughelbur/agents-md).
      Content INSIDE agents-md:begin/end markers is refreshed on re-run, unless you edited it:
      an edited section is kept as you left it. Empty a section (keep its markers) to regenerate it.
+     A section that already has content is also kept when this run would replace it with nothing.
      Everything OUTSIDE the markers (including ## Notes) is yours and is preserved. -->`;
   return `${head}\n${body}\n\n${tail}\n`;
 }
@@ -425,19 +427,30 @@ function edited(sha, oldInner, newInner) {
   return norm(oldInner).split('\n').some((l) => l.trim() && !fresh.has(l) && !l.includes('_TBD:'));
 }
 
+// Text that is not the heading and not a _TBD:_ stub. Empty means this run
+// detected nothing it can honestly write.
+function detectedText(text) {
+  return norm(text).replace(/_TBD:[^_]*_/g, '').replace(/^## .+$/gm, '').trim();
+}
+
 function updateMarked(existing, s) {
   let out = existing;
   let touched = 0;
   const kept = [];
+  const keptFilled = [];
   for (const id of SECTIONS) {
     const re = new RegExp(`<!-- agents-md:begin id=${id}(?: sha=([0-9a-f]+))? -->\\n?([\\s\\S]*?)\\n?<!-- agents-md:end id=${id} -->`);
     const m = out.match(re);
     if (!m) continue;
-    if (edited(m[1], m[2], `## ${TITLES[id]}\n${s[id]}`)) { kept.push(id); continue; }
+    const newInner = `## ${TITLES[id]}\n${s[id]}`;
+    if (edited(m[1], m[2], newInner)) { kept.push(id); continue; }
+    // Do not wipe a filled section with a blank one. The next run that
+    // actually detects something replaces it again.
+    if (!detectedText(newInner) && detectedText(m[2])) { keptFilled.push(id); continue; }
     out = out.replace(re, () => section(id, s[id]));
     touched++;
   }
-  return { out, touched, kept };
+  return { out, touched, kept, keptFilled };
 }
 
 function main() {
@@ -446,11 +459,13 @@ function main() {
   const stubCount = Object.values(s).filter((v) => v.includes('_TBD:')).length;
   const target = path.join(root, 'AGENTS.md');
 
-  let mode, writePath = target, content, kept = [];
+  let mode, writePath = target, content, kept = [], keptFilled = [];
   if (!f.agentsExisting) {
     mode = 'create'; content = render(s);
   } else if (f.agentsExisting.includes('agents-md:begin')) {
-    mode = 'update'; const r = updateMarked(f.agentsExisting, s); content = r.out; kept = r.kept;
+    mode = 'update';
+    const r = updateMarked(f.agentsExisting, s);
+    content = r.out; kept = r.kept; keptFilled = r.keptFilled;
   } else {
     mode = 'sidecar'; writePath = path.join(root, 'AGENTS.generated.md'); content = render(s);
   }
@@ -460,6 +475,7 @@ function main() {
     console.log(`[dry-run] would ${mode} ${path.relative(root, writePath)} (${stubCount} section(s) need filling)`);
     if (mode === 'sidecar') console.log('[dry-run] existing AGENTS.md has no markers — it would be left untouched.');
     if (kept.length) console.log(`[dry-run] would keep ${kept.length} section(s) you edited: ${kept.join(', ')}.`);
+    if (keptFilled.length) console.log(`[dry-run] would keep ${keptFilled.length} section(s) that already had content, because this run detected nothing for them: ${keptFilled.join(', ')}.`);
     return;
   }
 
@@ -467,6 +483,7 @@ function main() {
   if (mode === 'create') console.log(`Created ${path.relative(root, writePath)} (${stubCount} section(s) marked TBD — fill those in).`);
   if (mode === 'update') console.log(`Refreshed marked sections in AGENTS.md (preserved your edits outside the markers).`);
   if (kept.length) console.log(`Kept ${kept.length} section(s) you edited: ${kept.join(', ')}. To regenerate one, empty it and keep its markers.`);
+  if (keptFilled.length) console.log(`Kept ${keptFilled.length} section(s) that already had content, because this run detected nothing for them: ${keptFilled.join(', ')}.`);
   if (mode === 'sidecar') console.log(`AGENTS.md exists without markers — left it untouched and wrote AGENTS.generated.md. Merge or adopt it.`);
 
   // CLAUDE.md compatibility. Claude Code reads AGENTS.md only while no CLAUDE.md exists
